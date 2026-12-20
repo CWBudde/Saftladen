@@ -2,6 +2,11 @@
 
 Focus: keep this file as a quick “what’s left” checklist.
 
+> Branch note (`feat/3d-rendering`): rendering now runs through a three.js 3D
+> layer in `src/game/render3d/` (perspective camera, 3D fruit meshes, clipped
+> fruit halves, 3D blade trail, instanced particles, 3D dojo environment). The
+> simulation is unchanged and stays deterministic on the 2D gameplay plane.
+
 Guiding principles:
 
 - React = UI/overlay only; simulation+rendering = imperative RAF + fixed timestep.

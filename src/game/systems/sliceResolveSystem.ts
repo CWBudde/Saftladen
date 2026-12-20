@@ -31,6 +31,7 @@ function spawnFruitHalves(state: GameState, fruit: FruitEntity, hitPosition: { x
     rotationRad: fruit.rotationRad,
     angularVelocityRadPerS: fruit.angularVelocityRadPerS - randomRange(random, 0.6, 1.6),
     radius: fruit.radius * 0.72,
+    sourceRadius: fruit.radius,
     lifetimeMs: randomRange(random, 650, 950),
   })
 
@@ -47,6 +48,7 @@ function spawnFruitHalves(state: GameState, fruit: FruitEntity, hitPosition: { x
     rotationRad: fruit.rotationRad,
     angularVelocityRadPerS: fruit.angularVelocityRadPerS + randomRange(random, 0.6, 1.6),
     radius: fruit.radius * 0.72,
+    sourceRadius: fruit.radius,
     lifetimeMs: randomRange(random, 650, 950),
   })
 

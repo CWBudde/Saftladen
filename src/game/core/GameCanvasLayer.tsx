@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { isGameDebugEnabled } from '../debug'
 import type { GameEngine } from '../engine'
-import { createTrailTracker, isPointInsideCanvas, mapCanvasPointToWorld, pointerEventToCanvasLocal } from '../input'
-import { createRenderer, type PointerTrailDebug } from '../render'
+import { createTrailTracker, isPointInsideCanvas, pointerEventToCanvasLocal } from '../input'
+import type { PointerTrailDebug } from '../render'
+import { createRenderer3D } from '../render3d'
 import type { SliceTrail, Vec2 } from '../types'
-import { resizeCanvasToDisplaySize, type CanvasMetrics } from './canvasStage'
+import { getCanvasMetrics } from './canvasStage'
 import { createGameLoop } from './gameLoop'
 
 function toVec2Points(points: Array<{ x: number; y: number }>): Vec2[] {
@@ -25,24 +26,22 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
   }, [debugEnabled])
 
   useEffect(() => {
-    const renderer = createRenderer()
-    const trailTracker = createTrailTracker()
     const canvas = canvasRef.current
     if (!canvas) {
       return
     }
 
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      return
-    }
+    const renderer = createRenderer3D(canvas)
+    const trailTracker = createTrailTracker()
+    let metrics = getCanvasMetrics(canvas)
+    renderer.resize(metrics)
 
-    let metrics: CanvasMetrics = resizeCanvasToDisplaySize(canvas, ctx)
     let lastPointerCanvas: Vec2 | null = null
     let lastPointerWorld: Vec2 | null = null
 
     const syncCanvasMetrics = () => {
-      metrics = resizeCanvasToDisplaySize(canvas, ctx)
+      metrics = getCanvasMetrics(canvas)
+      renderer.resize(metrics)
     }
 
     const createTrailPointFromEvent = (event: PointerEvent) => {
@@ -57,7 +56,7 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
     const updatePointerProbe = (canvasPoint: Vec2) => {
       if (isPointInsideCanvas(canvasPoint, metrics)) {
         lastPointerCanvas = canvasPoint
-        lastPointerWorld = mapCanvasPointToWorld(canvasPoint, metrics, engine.getState().world.bounds)
+        lastPointerWorld = renderer.screenToWorld(canvasPoint)
       }
     }
 
@@ -111,14 +110,13 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
         syncCanvasMetrics()
         engine.advanceBy(frameInfo.deltaMs)
         const state = engine.getState()
-        const worldBounds = state.world.bounds
         const engineTrails: SliceTrail[] = []
         const trails: PointerTrailDebug[] = trailTracker.getActiveTrails().map((trail) => {
           const rawCanvasPoints = toVec2Points(trail.points)
           const canvasPoints = toVec2Points(trail.smoothedPoints)
-          const worldPoints = rawCanvasPoints.map((point) => mapCanvasPointToWorld(point, metrics, worldBounds))
+          const worldPoints = rawCanvasPoints.map((point) => renderer.screenToWorld(point))
           const smoothedWorldPoints = trail.smoothedPoints.map((point) => ({
-            ...mapCanvasPointToWorld(point, metrics, worldBounds),
+            ...renderer.screenToWorld(point),
             tMs: point.tMs,
           }))
 
@@ -138,7 +136,7 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
         })
         engine.setInputTrails(engineTrails)
 
-        renderer.render(ctx, state, frameInfo, {
+        renderer.render(state, frameInfo, {
           metrics,
           debug: {
             enabled: debugEnabledRef.current,
@@ -162,6 +160,7 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
       canvas.removeEventListener('pointermove', handlePointerMove)
       canvas.removeEventListener('pointerup', handlePointerEnd)
       canvas.removeEventListener('pointercancel', handlePointerEnd)
+      renderer.dispose()
     }
   }, [engine])
 

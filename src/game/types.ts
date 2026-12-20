@@ -36,6 +36,7 @@ export type FruitHalfEntity = BaseEntity & {
   color: string
   half: 'left' | 'right'
   sourceFruitId: EntityId
+  sourceRadius: number
   lifetimeMs: number
   ageMs: number
 }

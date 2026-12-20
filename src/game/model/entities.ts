@@ -44,6 +44,7 @@ type FruitHalfConfig = EntityMotionConfig & {
   color: string
   half: 'left' | 'right'
   sourceFruitId: EntityId
+  sourceRadius: number
   lifetimeMs: number
 }
 
@@ -128,6 +129,7 @@ export function createFruitHalfEntity(config: FruitHalfConfig): FruitHalfEntity 
     color: config.color,
     half: config.half,
     sourceFruitId: config.sourceFruitId,
+    sourceRadius: config.sourceRadius,
     lifetimeMs: config.lifetimeMs,
     ageMs: 0,
   }
