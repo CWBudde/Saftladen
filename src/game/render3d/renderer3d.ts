@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { CanvasMetrics } from '../core/canvasStage'
 import type { FrameInfo } from '../core/gameLoop'
 import type { RenderContext } from '../render/renderer'
@@ -14,6 +15,7 @@ import {
   FRUIT_MODEL_RADIUS,
 } from './fruitModels'
 import { hashUnit, worldRadiusTo3D, worldTo3D, WORLD_HEIGHT, WORLD_SCALE, WORLD_WIDTH } from './mapping'
+import { createPostProcessing } from './postProcessing'
 import { createTrailRenderer } from './trail'
 
 export type Renderer3D = {
@@ -52,7 +54,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.35
+  renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.localClippingEnabled = true
@@ -61,10 +63,20 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200)
   scene.add(camera)
 
+  // Image-based lighting so the fruit clearcoat picks up soft room reflections.
+  const pmremGenerator = new THREE.PMREMGenerator(renderer)
+  const roomEnvironment = new RoomEnvironment()
+  const environmentMap = pmremGenerator.fromScene(roomEnvironment, 0.04).texture
+  scene.environment = environmentMap
+  scene.environmentIntensity = 0.22
+  roomEnvironment.dispose()
+  pmremGenerator.dispose()
+
   const environment = createEnvironment(scene)
   const effects = createEffects(scene)
   const feedback = createFeedback(scene)
   const trailRenderer = createTrailRenderer(scene)
+  const postProcessing = createPostProcessing(renderer, scene, camera)
 
   // Bomb-hit flash, parented to the camera so it always covers the view.
   const flashMaterial = new THREE.MeshBasicMaterial({
@@ -144,6 +156,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
 
     renderer.setPixelRatio(Math.min(next.dpr, 2))
     renderer.setSize(next.widthCssPx, next.heightCssPx, false)
+    postProcessing.setSize(next.widthCssPx, next.heightCssPx, next.dpr)
     fitCamera(next.widthCssPx, next.heightCssPx)
   }
 
@@ -287,12 +300,18 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
   debugGroup.add(debugProbe)
   scene.add(debugGroup)
 
+  let shakeStrength = 0
+  let shakeStartedMs = 0
+  let lastFeedbackId = 0
+  const SHAKE_DURATION_MS = 220
+
   const render = (
     state: Readonly<GameState>,
-    _frameInfo: FrameInfo,
+    frameInfo: FrameInfo,
     context: RenderContext,
   ): void => {
-    environment.update(state.world.elapsedMs)
+    const elapsedMs = state.world.elapsedMs
+    environment.update(elapsedMs)
 
     const particles: ParticleEntity[] = []
     const decals: DecalEntity[] = []
@@ -319,7 +338,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
         }
       }
       if (view) {
-        updateEntityView(view, entity, state.world.elapsedMs)
+        updateEntityView(view, entity, elapsedMs)
       }
     }
 
@@ -330,30 +349,63 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
       }
     })
 
+    // New score events drive shockwave rings and camera shake.
+    let maxFeedbackId = 0
+    for (const event of state.world.scoreFeedbackEvents) {
+      maxFeedbackId = Math.max(maxFeedbackId, event.id)
+      if (event.id > lastFeedbackId) {
+        effects.spawnBurst(
+          event.position,
+          event.amount < 0 ? '#fca5a5' : event.combo > 1 ? '#fde68a' : '#fff7d6',
+          elapsedMs,
+        )
+        shakeStrength = Math.max(
+          shakeStrength,
+          event.amount < 0 ? 1 : Math.min(0.75, 0.25 + event.combo * 0.09),
+        )
+        shakeStartedMs = elapsedMs
+      }
+    }
+    if (maxFeedbackId < lastFeedbackId) {
+      lastFeedbackId = 0
+    }
+    lastFeedbackId = maxFeedbackId
+
     effects.updateParticles(particles)
     effects.updateDecals(decals)
-    feedback.update(state.world.scoreFeedbackEvents, state.world.elapsedMs)
+    effects.updateBursts(elapsedMs)
+    feedback.update(state.world.scoreFeedbackEvents, elapsedMs)
     trailRenderer.update(
       context.debug.trails.map((trail) => ({
         pointerId: trail.pointerId,
         worldPoints: trail.worldPoints,
         isSliceActive: trail.isSliceActive,
       })),
-      state.world.elapsedMs,
+      elapsedMs,
     )
 
     const bombAgeMs =
       state.world.lastBombHitAtMs === null
         ? Number.POSITIVE_INFINITY
-        : state.world.elapsedMs - state.world.lastBombHitAtMs
+        : elapsedMs - state.world.lastBombHitAtMs
     flashMaterial.opacity = bombAgeMs < 220 ? Math.max(0, 1 - bombAgeMs / 220) * 0.3 : 0
+
+    // Cinematic camera: idle drift plus decaying shake/punch on hits.
+    const shakeProgress = Math.max(0, 1 - (elapsedMs - shakeStartedMs) / SHAKE_DURATION_MS)
+    const shakeAmount = shakeStrength * shakeProgress * shakeProgress
+    camera.position.set(
+      Math.sin(elapsedMs * 0.00035) * 0.06 + Math.sin(elapsedMs * 0.085) * shakeAmount * 0.14,
+      CAMERA_TILT_HEIGHT + Math.cos(elapsedMs * 0.00027) * 0.04 + Math.cos(elapsedMs * 0.11) * shakeAmount * 0.14,
+      cameraDistance - shakeAmount * 0.3,
+    )
+    camera.lookAt(cameraTarget)
 
     debugGroup.visible = context.debug.enabled
     if (context.debug.enabled && context.debug.lastPointerWorld) {
       debugProbe.position.copy(worldTo3D(context.debug.lastPointerWorld, 0.5))
     }
 
-    renderer.render(scene, camera)
+    postProcessing.render(Math.min(frameInfo.deltaMs, 100) / 1000)
   }
 
   const dispose = () => {
@@ -362,6 +414,8 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
     trailRenderer.dispose()
     effects.dispose()
     feedback.dispose()
+    postProcessing.dispose()
+    environmentMap.dispose()
     debugRingGeometry.dispose()
     ;(debugRing.material as THREE.Material).dispose()
     debugProbeGeometry.dispose()

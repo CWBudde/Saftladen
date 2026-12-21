@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vec2 } from '../types'
 import { WORLD_HEIGHT, WORLD_SCALE, WORLD_WIDTH } from './mapping'
+import { createGlowTexture } from './textures'
 
 export type TrailSnapshot = {
   pointerId: number
@@ -31,6 +32,7 @@ type TrailEntry = {
   pointerId: number
   core: Ribbon
   glow: Ribbon
+  spark: THREE.Sprite | null
   points: Vec2[]
   lastSeenMs: number
   intensity: number
@@ -153,12 +155,34 @@ export function createTrailRenderer(scene: THREE.Scene): TrailRenderer {
     const glow = createRibbon(2.6, 0.42, glowColor)
     scene.add(core.mesh)
     scene.add(glow.mesh)
-    return { pointerId, core, glow, points: [], lastSeenMs: 0, intensity: 1 }
+
+    let spark: THREE.Sprite | null = null
+    const glowTexture = createGlowTexture()
+    if (glowTexture) {
+      const material = new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: 0xffe6b0,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+      })
+      spark = new THREE.Sprite(material)
+      spark.scale.setScalar(0.5)
+      spark.renderOrder = 31
+      scene.add(spark)
+    }
+
+    return { pointerId, core, glow, spark, points: [], lastSeenMs: 0, intensity: 1 }
   }
 
   const removeEntry = (pointerId: number, entry: TrailEntry) => {
     scene.remove(entry.core.mesh)
     scene.remove(entry.glow.mesh)
+    if (entry.spark) {
+      scene.remove(entry.spark)
+      entry.spark.material.dispose()
+    }
     disposeRibbon(entry.core)
     disposeRibbon(entry.glow)
     entries.delete(pointerId)
@@ -187,6 +211,20 @@ export function createTrailRenderer(scene: THREE.Scene): TrailRenderer {
 
       updateRibbon(entry.core, entry.points, alpha)
       updateRibbon(entry.glow, entry.points, alpha * 0.7)
+
+      if (entry.spark) {
+        const head = entry.points[entry.points.length - 1]
+        if (head) {
+          entry.spark.position.set(
+            (head.x - WORLD_WIDTH * 0.5) * WORLD_SCALE,
+            (WORLD_HEIGHT * 0.5 - head.y) * WORLD_SCALE,
+            TRAIL_Z + 0.05,
+          )
+        }
+        const pulse = 0.9 + Math.sin(elapsedMs * 0.02) * 0.15
+        entry.spark.material.opacity = alpha * pulse
+        entry.spark.scale.setScalar((0.32 + entry.intensity * 0.24) * pulse)
+      }
     })
   }
 

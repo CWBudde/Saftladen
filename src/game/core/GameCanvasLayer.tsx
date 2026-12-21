@@ -105,11 +105,24 @@ export function GameCanvasLayer({ engine, debugEnabled = isGameDebugEnabled() }:
     syncCanvasMetrics()
     window.addEventListener('resize', syncCanvasMetrics)
 
+    let hitStopRemainingMs = 0
+    let lastScore = engine.getState().score.current
+
     const loop = createGameLoop({
       onFrame: (frameInfo) => {
         syncCanvasMetrics()
-        engine.advanceBy(frameInfo.deltaMs)
+
+        // Brief hit-stop on a slice: run the simulation slower for a few frames
+        // so impacts land with weight.
+        const deltaMs = hitStopRemainingMs > 0 ? frameInfo.deltaMs * 0.18 : frameInfo.deltaMs
+        engine.advanceBy(deltaMs)
+        hitStopRemainingMs = Math.max(0, hitStopRemainingMs - frameInfo.deltaMs)
+
         const state = engine.getState()
+        if (state.score.current > lastScore) {
+          hitStopRemainingMs = Math.max(hitStopRemainingMs, 65)
+        }
+        lastScore = state.score.current
         const engineTrails: SliceTrail[] = []
         const trails: PointerTrailDebug[] = trailTracker.getActiveTrails().map((trail) => {
           const rawCanvasPoints = toVec2Points(trail.points)

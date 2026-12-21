@@ -1,16 +1,17 @@
 import * as THREE from 'three'
-import { createGlowTexture, createWoodWallTexture } from './textures'
+import { createGlowTexture, createScrollTexture, createShojiTexture, createWoodWallTexture } from './textures'
 
 export type Environment = {
   update: (elapsedMs: number) => void
 }
 
 const DUST_COUNT = 160
+const EMBER_COUNT = 70
 const DUST_FIELD = { x: 26, y: 14, z: 9 }
 
 export function createEnvironment(scene: THREE.Scene): Environment {
   scene.background = new THREE.Color(0x140a06)
-  scene.fog = new THREE.FogExp2(0x140a06, 0.018)
+  scene.fog = new THREE.FogExp2(0x140a06, 0.016)
 
   const woodTexture = createWoodWallTexture()
 
@@ -39,6 +40,47 @@ export function createEnvironment(scene: THREE.Scene): Environment {
   floor.receiveShadow = true
   scene.add(floor)
 
+  // Shoji screens flanking the stage: warm paper panels with a wooden lattice.
+  const shojiTexture = createShojiTexture()
+  if (shojiTexture) {
+    const shojiMaterial = new THREE.MeshStandardMaterial({
+      map: shojiTexture,
+      emissiveMap: shojiTexture,
+      emissive: 0xffc98a,
+      emissiveIntensity: 0.08,
+      roughness: 0.92,
+      color: 0xc4a97f,
+    })
+    for (const side of [-1, 1]) {
+      const shoji = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.9), shojiMaterial)
+      shoji.position.set(side * 5.6, 1.5, -2.9)
+      shoji.receiveShadow = true
+      scene.add(shoji)
+    }
+  }
+
+  // Hanging scroll with an ensō brush circle, centered behind the action.
+  const scrollTexture = createScrollTexture()
+  if (scrollTexture) {
+    const scrollMaterial = new THREE.MeshStandardMaterial({
+      map: scrollTexture,
+      roughness: 0.95,
+      color: 0xc9b58d,
+    })
+    const scroll = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.7), scrollMaterial)
+    scroll.position.set(0, 2.5, -2.82)
+    scroll.receiveShadow = true
+    scene.add(scroll)
+
+    const rollerMaterial = new THREE.MeshStandardMaterial({ color: 0x2e1a0e, roughness: 0.6 })
+    for (const offset of [-1.36, 1.36]) {
+      const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 8), rollerMaterial)
+      roller.rotation.z = Math.PI / 2
+      roller.position.set(0, 2.5 + offset, -2.8)
+      scene.add(roller)
+    }
+  }
+
   // Wooden pillars framing the stage.
   const pillarMaterial = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 })
   for (const side of [-1, 1]) {
@@ -47,6 +89,18 @@ export function createEnvironment(scene: THREE.Scene): Environment {
     pillar.castShadow = true
     pillar.receiveShadow = true
     scene.add(pillar)
+  }
+
+  // Torii-style cross beams above the play area.
+  for (const [width, y] of [
+    [22, 5.25],
+    [18.5, 4.65],
+  ] as const) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.42, 0.5), pillarMaterial)
+    beam.position.set(0, y, -2.25)
+    beam.castShadow = true
+    beam.receiveShadow = true
+    scene.add(beam)
   }
 
   // Hanging lanterns with additive glow sprites.
@@ -90,10 +144,10 @@ export function createEnvironment(scene: THREE.Scene): Environment {
 
   // Lighting: warm ambient wash, a key light that casts fruit shadows on the
   // wall, and an orange rim light from below for depth.
-  scene.add(new THREE.AmbientLight(0x6b4a35, 1.8))
-  scene.add(new THREE.HemisphereLight(0xffd7a8, 0x241209, 1.15))
+  scene.add(new THREE.AmbientLight(0x6b4a35, 1.0))
+  scene.add(new THREE.HemisphereLight(0xffd7a8, 0x241209, 0.75))
 
-  const keyLight = new THREE.DirectionalLight(0xffd9a0, 3.4)
+  const keyLight = new THREE.DirectionalLight(0xffd9a0, 2.8)
   keyLight.position.set(-6, 7, 9)
   keyLight.castShadow = true
   keyLight.shadow.mapSize.set(1024, 1024)
@@ -111,7 +165,7 @@ export function createEnvironment(scene: THREE.Scene): Environment {
   rimLight.position.set(7, -5, 6)
   scene.add(rimLight)
 
-  const stageLight = new THREE.PointLight(0xffb070, 55, 30, 2)
+  const stageLight = new THREE.PointLight(0xffb070, 35, 30, 2)
   stageLight.position.set(0, 1.5, 5)
   scene.add(stageLight)
 
@@ -140,6 +194,30 @@ export function createEnvironment(scene: THREE.Scene): Environment {
   dust.frustumCulled = false
   scene.add(dust)
 
+  // Rising embers near the floor.
+  const emberPositions = new Float32Array(EMBER_COUNT * 3)
+  const emberSeeds = new Float32Array(EMBER_COUNT * 3)
+  for (let index = 0; index < EMBER_COUNT; index += 1) {
+    emberSeeds[index * 3] = (Math.random() - 0.5) * 22
+    emberSeeds[index * 3 + 1] = Math.random() * 9
+    emberSeeds[index * 3 + 2] = (Math.random() - 0.5) * 5
+  }
+  const emberGeometry = new THREE.BufferGeometry()
+  emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3))
+  const emberMaterial = new THREE.PointsMaterial({
+    size: 0.055,
+    map: glowTexture ?? undefined,
+    color: 0xff8c3a,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  })
+  const embers = new THREE.Points(emberGeometry, emberMaterial)
+  embers.frustumCulled = false
+  scene.add(embers)
+
   const update = (elapsedMs: number) => {
     const t = elapsedMs / 1000
 
@@ -155,6 +233,19 @@ export function createEnvironment(scene: THREE.Scene): Environment {
       array[index * 3 + 2] = baseZ
     }
     positionAttribute.needsUpdate = true
+
+    const emberAttribute = emberGeometry.getAttribute('position') as THREE.BufferAttribute
+    const emberArray = emberAttribute.array as Float32Array
+    for (let index = 0; index < EMBER_COUNT; index += 1) {
+      const baseX = emberSeeds[index * 3]
+      const baseY = emberSeeds[index * 3 + 1]
+      const baseZ = emberSeeds[index * 3 + 2]
+      const speed = 0.35 + (index % 5) * 0.08
+      emberArray[index * 3] = baseX + Math.sin(t * 0.7 + index * 2.3) * 0.28
+      emberArray[index * 3 + 1] = ((baseY + t * speed) % 9) - 4.2
+      emberArray[index * 3 + 2] = baseZ
+    }
+    emberAttribute.needsUpdate = true
 
     lanternGlows.forEach((glow, index) => {
       const pulse = 0.5 + Math.sin(t * 1.7 + index * 2.1) * 0.06

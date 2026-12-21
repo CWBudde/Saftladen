@@ -269,3 +269,144 @@ export function createTextTexture(mainText: string, subText: string, accent: str
   texture.anisotropy = 4
   return texture
 }
+
+export function createShojiTexture(): THREE.CanvasTexture | null {
+  const surface = createSurface(512, 512)
+  if (!surface) {
+    return null
+  }
+
+  const { canvas, ctx } = surface
+  const random = mulberry32(97)
+
+  const paper = ctx.createLinearGradient(0, 0, 0, 512)
+  paper.addColorStop(0, '#f7e7c6')
+  paper.addColorStop(0.5, '#f2dcb2')
+  paper.addColorStop(1, '#e2c592')
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, 512, 512)
+
+  // Paper fibers.
+  for (let index = 0; index < 900; index += 1) {
+    ctx.fillStyle = `rgba(120, 90, 50, ${0.02 + random() * 0.03})`
+    ctx.fillRect(random() * 512, random() * 512, 1 + random() * 2, 4 + random() * 10)
+  }
+
+  // Wooden lattice.
+  ctx.strokeStyle = 'rgba(58, 36, 20, 0.92)'
+  ctx.lineWidth = 11
+  for (let index = 0; index <= 4; index += 1) {
+    const position = (index / 4) * 512
+    ctx.beginPath()
+    ctx.moveTo(position, 0)
+    ctx.lineTo(position, 512)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(0, position)
+    ctx.lineTo(512, position)
+    ctx.stroke()
+  }
+
+  ctx.strokeStyle = 'rgba(255, 226, 170, 0.28)'
+  ctx.lineWidth = 2
+  for (let index = 0; index <= 4; index += 1) {
+    const position = (index / 4) * 512 + 5
+    ctx.beginPath()
+    ctx.moveTo(position, 0)
+    ctx.lineTo(position, 512)
+    ctx.stroke()
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+export function createScrollTexture(): THREE.CanvasTexture | null {
+  const surface = createSurface(256, 512)
+  if (!surface) {
+    return null
+  }
+
+  const { canvas, ctx } = surface
+  const paper = ctx.createLinearGradient(0, 0, 0, 512)
+  paper.addColorStop(0, '#efe0bd')
+  paper.addColorStop(0.5, '#e9d6ac')
+  paper.addColorStop(1, '#dfc795')
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, 256, 512)
+
+  // Rollers.
+  ctx.fillStyle = '#2e1a0e'
+  ctx.fillRect(0, 0, 256, 26)
+  ctx.fillRect(0, 486, 256, 26)
+  ctx.fillStyle = 'rgba(255, 220, 160, 0.18)'
+  ctx.fillRect(0, 8, 256, 3)
+  ctx.fillRect(0, 494, 256, 3)
+
+  // Ensō brush circle.
+  ctx.strokeStyle = 'rgba(150, 28, 18, 0.88)'
+  ctx.lineCap = 'round'
+  for (let pass = 0; pass < 5; pass += 1) {
+    ctx.lineWidth = 14 - pass * 2
+    ctx.beginPath()
+    ctx.arc(128, 205, 78 - pass * 1.5, Math.PI * 0.35 + pass * 0.03, Math.PI * 1.85 - pass * 0.02)
+    ctx.stroke()
+  }
+
+  // Vertical brush strokes (calligraphy-ish marks).
+  ctx.strokeStyle = 'rgba(30, 20, 12, 0.78)'
+  ctx.lineCap = 'round'
+  for (let stroke = 0; stroke < 4; stroke += 1) {
+    const x = 128 + (stroke - 1.5) * 16
+    const y = 340 + stroke * 26
+    ctx.lineWidth = 7 - stroke
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + 10, y + 20, x - 4, y + 44)
+    ctx.stroke()
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+export function createSplatTexture(): THREE.CanvasTexture | null {
+  const surface = createSurface(256, 256)
+  if (!surface) {
+    return null
+  }
+
+  const { canvas, ctx } = surface
+  const random = mulberry32(1234)
+  ctx.clearRect(0, 0, 256, 256)
+
+  // Central splat made of overlapping blobs.
+  for (let index = 0; index < 10; index += 1) {
+    const angle = random() * Math.PI * 2
+    const distance = random() * 34
+    const radius = 26 + random() * 34
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + random() * 0.45})`
+    ctx.beginPath()
+    ctx.arc(128 + Math.cos(angle) * distance, 128 + Math.sin(angle) * distance, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Satellite droplets.
+  for (let index = 0; index < 30; index += 1) {
+    const angle = random() * Math.PI * 2
+    const distance = 55 + random() * 60
+    const radius = 2 + random() * 8
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + random() * 0.5})`
+    ctx.beginPath()
+    ctx.arc(128 + Math.cos(angle) * distance, 128 + Math.sin(angle) * distance, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}

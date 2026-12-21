@@ -36,14 +36,19 @@ function getCachedMaterial<T extends THREE.Material>(key: string, factory: () =>
   return created
 }
 
-function getFruitMaterial(type: FruitType): THREE.MeshStandardMaterial {
+function getFruitMaterial(type: FruitType): THREE.MeshPhysicalMaterial {
   return getCachedMaterial(`fruit-${type}`, () => {
     const map = createFruitTexture(type)
-    return new THREE.MeshStandardMaterial({
+    return new THREE.MeshPhysicalMaterial({
       map,
       color: map ? 0xffffff : FRUIT_FALLBACK_COLORS[type],
-      roughness: 0.46,
-      metalness: 0.06,
+      roughness: 0.38,
+      metalness: 0.02,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.28,
+      sheen: 0.25,
+      sheenColor: new THREE.Color(0xffd9c0),
+      sheenRoughness: 0.7,
     })
   })
 }
@@ -95,18 +100,32 @@ function markShadows(root: THREE.Object3D): void {
 
 function buildApple(): THREE.Group {
   const group = new THREE.Group()
-  const body = new THREE.Mesh(new THREE.SphereGeometry(FRUIT_MODEL_RADIUS, 30, 24), getFruitMaterial('apple'))
-  body.scale.set(1, 0.9, 1)
+
+  // Lathe profile gives the apple its characteristic top and bottom dimples.
+  const profile = [
+    [0, -0.33],
+    [0.1, -0.32],
+    [0.21, -0.27],
+    [0.29, -0.18],
+    [0.34, -0.05],
+    [0.335, 0.08],
+    [0.29, 0.2],
+    [0.2, 0.27],
+    [0.1, 0.31],
+    [0.035, 0.295],
+    [0, 0.26],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height))
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 32), getFruitMaterial('apple'))
   group.add(body)
 
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.16, 8), getStemMaterial())
-  stem.position.set(0.01, 0.34, 0)
+  stem.position.set(0.01, 0.33, 0)
   stem.rotation.z = 0.22
   group.add(stem)
 
   const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), getLeafMaterial())
   leaf.scale.set(1.6, 0.18, 0.8)
-  leaf.position.set(0.08, 0.4, 0.02)
+  leaf.position.set(0.08, 0.39, 0.02)
   leaf.rotation.set(0.2, 0.3, -0.5)
   group.add(leaf)
   return group
@@ -117,6 +136,15 @@ function buildOrange(): THREE.Group {
   const body = new THREE.Mesh(new THREE.SphereGeometry(FRUIT_MODEL_RADIUS, 30, 24), getFruitMaterial('orange'))
   body.scale.set(1, 0.96, 1)
   group.add(body)
+
+  // Navel dimple opposite the stem.
+  const navel = new THREE.Mesh(
+    new THREE.SphereGeometry(0.035, 10, 8),
+    getCachedMaterial('orange-navel', () => new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 })),
+  )
+  navel.position.set(0, -0.33, 0)
+  navel.scale.set(1, 0.5, 1)
+  group.add(navel)
 
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.06, 8), getStemMaterial())
   stem.position.set(0, 0.35, 0)
@@ -145,8 +173,19 @@ function buildWatermelon(): THREE.Group {
 
 function buildPineapple(): THREE.Group {
   const group = new THREE.Group()
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 26, 22), getFruitMaterial('pineapple'))
-  body.scale.set(0.84, 1.16, 0.84)
+  const profile = [
+    [0, -0.36],
+    [0.08, -0.34],
+    [0.17, -0.28],
+    [0.24, -0.16],
+    [0.26, -0.02],
+    [0.24, 0.12],
+    [0.18, 0.24],
+    [0.1, 0.31],
+    [0.03, 0.34],
+    [0, 0.35],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height))
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 28), getFruitMaterial('pineapple'))
   group.add(body)
 
   const up = new THREE.Vector3(0, 1, 0)
