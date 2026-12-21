@@ -50,161 +50,566 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-function drawFruitPattern(
+// ---- fruit skin textures -------------------------------------------------------
+
+const TEXTURE_SIZE = 512
+
+type Painter = (ctx: CanvasRenderingContext2D, palette: FruitPalette, random: () => number) => void
+
+function paintBase(ctx: CanvasRenderingContext2D, stops: readonly (readonly [number, string])[]): void {
+  const gradient = ctx.createLinearGradient(0, 0, 0, TEXTURE_SIZE)
+  for (const [at, color] of stops) {
+    gradient.addColorStop(at, color)
+  }
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE)
+}
+
+function paintSpeckles(
   ctx: CanvasRenderingContext2D,
-  type: FruitType,
-  palette: FruitPalette,
   random: () => number,
+  count: number,
+  color: (alpha: number) => string,
+  maxRadius: number,
 ): void {
-  switch (type) {
-    case 'watermelon': {
-      ctx.globalAlpha = 0.5
-      for (let stripe = -1; stripe < 11; stripe += 1) {
-        const x = stripe * 26 + 6
-        ctx.strokeStyle = palette.dark
-        ctx.lineWidth = 9 + random() * 7
-        ctx.beginPath()
-        for (let y = -8; y <= 264; y += 12) {
-          const wobble = Math.sin(y * 0.045 + stripe * 1.7) * 5
-          if (y === -8) {
-            ctx.moveTo(x + wobble, y)
-          } else {
-            ctx.lineTo(x + wobble, y)
-          }
-        }
-        ctx.stroke()
-      }
-      ctx.globalAlpha = 1
-      break
-    }
-    case 'pineapple': {
-      ctx.globalAlpha = 0.42
-      ctx.strokeStyle = palette.dark
-      ctx.lineWidth = 2.4
-      for (let offset = -256; offset < 512; offset += 38) {
-        ctx.beginPath()
-        ctx.moveTo(offset, 0)
-        ctx.lineTo(offset + 256, 256)
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(offset, 256)
-        ctx.lineTo(offset + 256, 0)
-        ctx.stroke()
-      }
-      ctx.globalAlpha = 0.5
-      for (let x = 0; x < 256; x += 38) {
-        for (let y = 0; y < 256; y += 38) {
-          ctx.fillStyle = palette.light
-          ctx.beginPath()
-          ctx.arc(x + 19, y + 19, 2.4, 0, Math.PI * 2)
-          ctx.fill()
-        }
-      }
-      ctx.globalAlpha = 1
-      break
-    }
-    case 'orange': {
-      for (let i = 0; i < 520; i += 1) {
-        const x = random() * 256
-        const y = random() * 256
-        ctx.fillStyle = random() > 0.5 ? 'rgba(120, 53, 15, 0.16)' : 'rgba(255, 237, 213, 0.2)'
-        ctx.beginPath()
-        ctx.arc(x, y, 1 + random() * 1.8, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      break
-    }
-    case 'apple': {
-      for (let i = 0; i < 26; i += 1) {
-        const x = random() * 256
-        ctx.strokeStyle = `rgba(127, 29, 29, ${0.05 + random() * 0.09})`
-        ctx.lineWidth = 2 + random() * 5
-        ctx.beginPath()
-        ctx.moveTo(x, -4)
-        ctx.bezierCurveTo(x + 10, 80, x - 12, 180, x, 260)
-        ctx.stroke()
-      }
-      for (let i = 0; i < 140; i += 1) {
-        ctx.fillStyle = `rgba(255, 228, 214, ${0.12 + random() * 0.2})`
-        ctx.beginPath()
-        ctx.arc(random() * 256, random() * 256, 0.6 + random() * 1.1, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      break
-    }
-    case 'banana': {
-      for (let i = 0; i < 22; i += 1) {
-        const y = random() * 256
-        ctx.strokeStyle = `rgba(169, 122, 6, ${0.06 + random() * 0.1})`
-        ctx.lineWidth = 2 + random() * 6
-        ctx.beginPath()
-        ctx.moveTo(-4, y)
-        ctx.bezierCurveTo(80, y + 6, 180, y - 8, 260, y)
-        ctx.stroke()
-      }
-      for (let i = 0; i < 18; i += 1) {
-        ctx.fillStyle = 'rgba(120, 72, 12, 0.25)'
-        ctx.beginPath()
-        ctx.arc(random() * 256, random() * 256, 1 + random() * 2.2, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      break
-    }
-    case 'starfruit': {
-      for (let i = 0; i < 18; i += 1) {
-        const x = random() * 256
-        ctx.strokeStyle = `rgba(168, 100, 6, ${0.08 + random() * 0.1})`
-        ctx.lineWidth = 3 + random() * 4
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.lineTo(x + (random() - 0.5) * 24, 256)
-        ctx.stroke()
-      }
-      for (let i = 0; i < 90; i += 1) {
-        ctx.fillStyle = `rgba(255, 244, 200, ${0.15 + random() * 0.2})`
-        ctx.beginPath()
-        ctx.arc(random() * 256, random() * 256, 0.7 + random() * 1.2, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      break
-    }
+  for (let index = 0; index < count; index += 1) {
+    ctx.fillStyle = color(0.08 + random() * 0.22)
+    ctx.beginPath()
+    ctx.arc(random() * TEXTURE_SIZE, random() * TEXTURE_SIZE, 0.6 + random() * maxRadius, 0, Math.PI * 2)
+    ctx.fill()
   }
 }
 
+const paintApple: Painter = (ctx, palette, random) => {
+  paintBase(ctx, [
+    [0, '#e2452f'],
+    [0.3, palette.base],
+    [0.72, '#a51d1d'],
+    [1, '#701010'],
+  ])
+
+  // Lengthwise streaks of blush and shadow, running pole to pole.
+  for (let index = 0; index < 46; index += 1) {
+    const x = random() * TEXTURE_SIZE
+    ctx.strokeStyle = `rgba(112, 16, 16, ${0.05 + random() * 0.1})`
+    ctx.lineWidth = 2 + random() * 7
+    ctx.beginPath()
+    ctx.moveTo(x, -10)
+    ctx.bezierCurveTo(x + 16, 170, x - 16, 350, x + 5, TEXTURE_SIZE + 10)
+    ctx.stroke()
+  }
+
+  // A warm blush around the stem end.
+  const blush = ctx.createRadialGradient(TEXTURE_SIZE / 2, 20, 8, TEXTURE_SIZE / 2, 20, 240)
+  blush.addColorStop(0, 'rgba(255, 196, 96, 0.35)')
+  blush.addColorStop(1, 'rgba(255, 196, 96, 0)')
+  ctx.fillStyle = blush
+  ctx.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE)
+
+  paintSpeckles(ctx, random, 260, (alpha) => `rgba(255, 228, 200, ${alpha})`, 1.4)
+  paintSpeckles(ctx, random, 120, (alpha) => `rgba(90, 10, 10, ${alpha * 0.8})`, 1.8)
+}
+
+const paintOrange: Painter = (ctx, palette, random) => {
+  paintBase(ctx, [
+    [0, palette.light],
+    [0.35, palette.base],
+    [1, palette.dark],
+  ])
+
+  // Soft mottling plus the fine pitted pores of the zest.
+  for (let index = 0; index < 420; index += 1) {
+    const x = random() * TEXTURE_SIZE
+    const y = random() * TEXTURE_SIZE
+    const radius = 2 + random() * 7
+    const dark = random() > 0.45
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+    gradient.addColorStop(0, dark ? 'rgba(146, 64, 14, 0.22)' : 'rgba(255, 237, 213, 0.25)')
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+  }
+  paintSpeckles(ctx, random, 900, (alpha) => `rgba(124, 45, 18, ${alpha})`, 1.2)
+}
+
+const paintWatermelon: Painter = (ctx, _palette, random) => {
+  paintBase(ctx, [
+    [0, '#3da35d'],
+    [0.5, '#2f8f52'],
+    [1, '#1d6b3f'],
+  ])
+
+  // Broad dark meridional stripes with jagged edges, on the lighter rind.
+  const stripes = 6
+  for (let stripe = 0; stripe < stripes; stripe += 1) {
+    const center = ((stripe + 0.5) / stripes) * TEXTURE_SIZE
+    ctx.beginPath()
+    for (let y = -12; y <= TEXTURE_SIZE + 12; y += 10) {
+      const wobble = Math.sin(y * 0.02 + stripe * 2.1) * 18 + Math.sin(y * 0.07 + stripe * 1.3) * 8
+      if (y === -12) {
+        ctx.moveTo(center + wobble - 16, y)
+      } else {
+        ctx.lineTo(center + wobble - 16, y)
+      }
+    }
+    for (let y = TEXTURE_SIZE + 12; y >= -12; y -= 10) {
+      const wobble = Math.sin(y * 0.02 + stripe * 2.1) * 18 + Math.sin(y * 0.07 + stripe * 1.3) * 8
+      ctx.lineTo(center + wobble + 16, y)
+    }
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(10, 61, 30, 0.92)'
+    ctx.fill()
+  }
+
+  paintSpeckles(ctx, random, 260, (alpha) => `rgba(190, 245, 200, ${alpha * 0.5})`, 1.6)
+}
+
+const paintPineapple: Painter = (ctx, palette, random) => {
+  paintBase(ctx, [
+    [0, '#f5c542'],
+    [0.45, palette.base],
+    [1, '#a87908'],
+  ])
+
+  // Diamond lattice of the rind with a raised eye at every intersection.
+  const cell = 56
+  ctx.lineWidth = 5
+  ctx.strokeStyle = 'rgba(122, 82, 8, 0.6)'
+  for (let offset = -TEXTURE_SIZE; offset < TEXTURE_SIZE * 2; offset += cell) {
+    ctx.beginPath()
+    ctx.moveTo(offset, 0)
+    ctx.lineTo(offset + TEXTURE_SIZE, TEXTURE_SIZE)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(offset, TEXTURE_SIZE)
+    ctx.lineTo(offset + TEXTURE_SIZE, 0)
+    ctx.stroke()
+  }
+
+  for (let gx = 0; gx <= TEXTURE_SIZE / cell; gx += 1) {
+    for (let gy = 0; gy <= TEXTURE_SIZE / cell; gy += 1) {
+      const x = gx * cell + cell / 2
+      const y = gy * cell + cell / 2
+      const gradient = ctx.createRadialGradient(x, y, 1, x, y, cell * 0.34)
+      gradient.addColorStop(0, 'rgba(255, 235, 150, 0.5)')
+      gradient.addColorStop(1, 'rgba(255, 235, 150, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - cell * 0.34, y - cell * 0.34, cell * 0.68, cell * 0.68)
+      ctx.fillStyle = 'rgba(120, 78, 6, 0.65)'
+      ctx.beginPath()
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  paintSpeckles(ctx, random, 200, (alpha) => `rgba(255, 230, 140, ${alpha * 0.6})`, 1.4)
+}
+
+const paintBanana: Painter = (ctx, palette, random) => {
+  paintBase(ctx, [
+    [0, '#cdbb35'],
+    [0.1, palette.base],
+    [0.5, '#f8dc5a'],
+    [0.9, palette.base],
+    [1, '#cdbb35'],
+  ])
+
+  // Five lengthwise ridges, each a shadowed flank and a lit crest.
+  for (let ridge = 0; ridge < 5; ridge += 1) {
+    const x = ((ridge + 0.5) / 5) * TEXTURE_SIZE
+    ctx.fillStyle = 'rgba(169, 122, 6, 0.22)'
+    ctx.fillRect(x - 4, 0, 8, TEXTURE_SIZE)
+    ctx.fillStyle = 'rgba(255, 244, 160, 0.28)'
+    ctx.fillRect(x + 6, 0, 10, TEXTURE_SIZE)
+  }
+
+  paintSpeckles(ctx, random, 90, (alpha) => `rgba(120, 72, 12, ${alpha})`, 2.2)
+}
+
+const paintStarfruit: Painter = (ctx, palette, random) => {
+  paintBase(ctx, [
+    [0, '#e8a01a'],
+    [0.5, palette.base],
+    [1, '#b87406'],
+  ])
+
+  for (let ridge = 0; ridge < 5; ridge += 1) {
+    const x = ((ridge + 0.5) / 5) * TEXTURE_SIZE
+    ctx.fillStyle = 'rgba(255, 235, 160, 0.18)'
+    ctx.fillRect(x - 8, 0, 16, TEXTURE_SIZE)
+  }
+
+  paintSpeckles(ctx, random, 140, (alpha) => `rgba(255, 244, 200, ${alpha})`, 1.5)
+  paintSpeckles(ctx, random, 70, (alpha) => `rgba(146, 64, 14, ${alpha * 0.7})`, 1.8)
+}
+
+const COLOR_PAINTERS: Record<FruitType, Painter> = {
+  apple: paintApple,
+  orange: paintOrange,
+  watermelon: paintWatermelon,
+  pineapple: paintPineapple,
+  banana: paintBanana,
+  starfruit: paintStarfruit,
+}
+
+function makeTexture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = colorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 4
+  return texture
+}
+
 export function createFruitTexture(type: FruitType): THREE.CanvasTexture | null {
+  const surface = createSurface(TEXTURE_SIZE, TEXTURE_SIZE)
+  if (!surface) {
+    return null
+  }
+
+  const palette = FRUIT_PALETTES[type]
+  COLOR_PAINTERS[type](surface.ctx, palette, mulberry32(palette.seed))
+  return makeTexture(surface.canvas, THREE.SRGBColorSpace)
+}
+
+// ---- fruit bump maps -----------------------------------------------------------
+
+function paintBumpBase(ctx: CanvasRenderingContext2D, value = 128): void {
+  ctx.fillStyle = `rgb(${value}, ${value}, ${value})`
+  ctx.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE)
+}
+
+const BUMP_PAINTERS: Record<FruitType, Painter> = {
+  apple: (ctx, _palette, random) => {
+    paintBumpBase(ctx)
+    for (let index = 0; index < 40; index += 1) {
+      const x = random() * TEXTURE_SIZE
+      ctx.strokeStyle = `rgba(${random() > 0.5 ? 80 : 176}, ${random() > 0.5 ? 80 : 176}, ${random() > 0.5 ? 80 : 176}, 0.35)`
+      ctx.lineWidth = 2 + random() * 6
+      ctx.beginPath()
+      ctx.moveTo(x, -10)
+      ctx.bezierCurveTo(x + 14, 170, x - 14, 350, x + 4, TEXTURE_SIZE + 10)
+      ctx.stroke()
+    }
+  },
+  orange: (ctx, _palette, random) => {
+    paintBumpBase(ctx)
+    for (let index = 0; index < 900; index += 1) {
+      const x = random() * TEXTURE_SIZE
+      const y = random() * TEXTURE_SIZE
+      const radius = 2 + random() * 5
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+      gradient.addColorStop(0, 'rgba(40, 40, 40, 0.8)')
+      gradient.addColorStop(1, 'rgba(40, 40, 40, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+    }
+  },
+  watermelon: (ctx, _palette, random) => {
+    paintBumpBase(ctx, 132)
+    for (let index = 0; index < 500; index += 1) {
+      const x = random() * TEXTURE_SIZE
+      const y = random() * TEXTURE_SIZE
+      const radius = 2 + random() * 6
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+      gradient.addColorStop(0, 'rgba(90, 90, 90, 0.5)')
+      gradient.addColorStop(1, 'rgba(90, 90, 90, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+    }
+  },
+  pineapple: (ctx) => {
+    paintBumpBase(ctx, 140)
+    const cell = 56
+    ctx.strokeStyle = 'rgba(50, 50, 50, 0.9)'
+    ctx.lineWidth = 7
+    for (let offset = -TEXTURE_SIZE; offset < TEXTURE_SIZE * 2; offset += cell) {
+      ctx.beginPath()
+      ctx.moveTo(offset, 0)
+      ctx.lineTo(offset + TEXTURE_SIZE, TEXTURE_SIZE)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(offset, TEXTURE_SIZE)
+      ctx.lineTo(offset + TEXTURE_SIZE, 0)
+      ctx.stroke()
+    }
+    for (let gx = 0; gx <= TEXTURE_SIZE / cell; gx += 1) {
+      for (let gy = 0; gy <= TEXTURE_SIZE / cell; gy += 1) {
+        const x = gx * cell + cell / 2
+        const y = gy * cell + cell / 2
+        const gradient = ctx.createRadialGradient(x, y, 1, x, y, cell * 0.3)
+        gradient.addColorStop(0, 'rgba(225, 225, 225, 0.95)')
+        gradient.addColorStop(1, 'rgba(225, 225, 225, 0)')
+        ctx.fillStyle = gradient
+        ctx.fillRect(x - cell * 0.3, y - cell * 0.3, cell * 0.6, cell * 0.6)
+      }
+    }
+  },
+  banana: (ctx) => {
+    paintBumpBase(ctx, 118)
+    for (let ridge = 0; ridge < 5; ridge += 1) {
+      const x = ((ridge + 0.5) / 5) * TEXTURE_SIZE
+      const gradient = ctx.createLinearGradient(x - 26, 0, x + 26, 0)
+      gradient.addColorStop(0, 'rgba(70, 70, 70, 0)')
+      gradient.addColorStop(0.5, 'rgba(215, 215, 215, 0.9)')
+      gradient.addColorStop(1, 'rgba(70, 70, 70, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - 26, 0, 52, TEXTURE_SIZE)
+    }
+  },
+  starfruit: (ctx) => {
+    paintBumpBase(ctx, 120)
+    for (let ridge = 0; ridge < 5; ridge += 1) {
+      const x = ((ridge + 0.5) / 5) * TEXTURE_SIZE
+      const gradient = ctx.createLinearGradient(x - 20, 0, x + 20, 0)
+      gradient.addColorStop(0, 'rgba(80, 80, 80, 0)')
+      gradient.addColorStop(0.5, 'rgba(210, 210, 210, 0.85)')
+      gradient.addColorStop(1, 'rgba(80, 80, 80, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - 20, 0, 40, TEXTURE_SIZE)
+    }
+  },
+}
+
+export function createFruitBumpTexture(type: FruitType): THREE.CanvasTexture | null {
+  const surface = createSurface(TEXTURE_SIZE, TEXTURE_SIZE)
+  if (!surface) {
+    return null
+  }
+
+  const palette = FRUIT_PALETTES[type]
+  BUMP_PAINTERS[type](surface.ctx, palette, mulberry32(palette.seed + 5))
+  return makeTexture(surface.canvas, THREE.NoColorSpace)
+}
+
+// ---- cut faces -----------------------------------------------------------------
+
+const FLESH_SEEDS: Record<FruitType, number> = {
+  apple: 3,
+  orange: 5,
+  watermelon: 13,
+  pineapple: 19,
+  banana: 29,
+  starfruit: 31,
+}
+
+const fleshTextureCache = new Map<FruitType, THREE.CanvasTexture | null>()
+
+export function createFleshTexture(type: FruitType): THREE.CanvasTexture | null {
+  if (fleshTextureCache.has(type)) {
+    return fleshTextureCache.get(type) ?? null
+  }
+
   const surface = createSurface(256, 256)
   if (!surface) {
     return null
   }
 
   const { canvas, ctx } = surface
-  const palette = FRUIT_PALETTES[type]
-  const random = mulberry32(palette.seed)
+  const random = mulberry32(FLESH_SEEDS[type])
+  const center = 128
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(center, center, 126, 0, Math.PI * 2)
+  ctx.clip()
 
-  const gradient = ctx.createRadialGradient(104, 88, 12, 128, 128, 196)
-  gradient.addColorStop(0, palette.light)
-  gradient.addColorStop(0.52, palette.base)
-  gradient.addColorStop(1, palette.dark)
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 256, 256)
+  switch (type) {
+    case 'watermelon': {
+      const flesh = ctx.createRadialGradient(center, center, 8, center, center, 126)
+      flesh.addColorStop(0, '#fecdd3')
+      flesh.addColorStop(0.72, '#fb7185')
+      flesh.addColorStop(1, '#f43f5e')
+      ctx.fillStyle = flesh
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.strokeStyle = '#166534'
+      ctx.lineWidth = 14
+      ctx.beginPath()
+      ctx.arc(center, center, 121, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.strokeStyle = '#dcfce7'
+      ctx.lineWidth = 9
+      ctx.beginPath()
+      ctx.arc(center, center, 110, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let index = 0; index < 22; index += 1) {
+        const angle = random() * Math.PI * 2
+        const distance = 26 + random() * 70
+        ctx.save()
+        ctx.translate(center + Math.cos(angle) * distance, center + Math.sin(angle) * distance)
+        ctx.rotate(angle)
+        ctx.fillStyle = '#1c1917'
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 4.5, 2.4, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      break
+    }
+    case 'orange': {
+      ctx.fillStyle = '#fb923c'
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.fillStyle = '#ffedd5'
+      ctx.beginPath()
+      ctx.arc(center, center, 122, 0, Math.PI * 2)
+      ctx.fill()
+      const segments = 9
+      for (let index = 0; index < segments; index += 1) {
+        const start = (index / segments) * Math.PI * 2 + 0.035
+        const end = ((index + 1) / segments) * Math.PI * 2 - 0.035
+        ctx.beginPath()
+        ctx.moveTo(center, center)
+        ctx.arc(center, center, 112, start, end)
+        ctx.closePath()
+        ctx.fillStyle = index % 2 === 0 ? '#fdba74' : '#fcd34d'
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(255, 247, 237, 0.85)'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        for (let sac = 0; sac < 26; sac += 1) {
+          const angle = start + random() * (end - start)
+          const distance = 20 + random() * 86
+          ctx.fillStyle = `rgba(249, 115, 22, ${0.15 + random() * 0.25})`
+          ctx.beginPath()
+          ctx.arc(center + Math.cos(angle) * distance, center + Math.sin(angle) * distance, 1.2 + random() * 2, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.fillStyle = '#ffedd5'
+      ctx.beginPath()
+      ctx.arc(center, center, 13, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+    case 'apple': {
+      const flesh = ctx.createRadialGradient(center, center, 10, center, center, 124)
+      flesh.addColorStop(0, '#fff7e8')
+      flesh.addColorStop(0.7, '#fff3e0')
+      flesh.addColorStop(1, '#fde8c8')
+      ctx.fillStyle = flesh
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.strokeStyle = 'rgba(185, 28, 28, 0.85)'
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.arc(center, center, 123, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.9)'
+      ctx.lineWidth = 2
+      for (let petal = 0; petal < 5; petal += 1) {
+        const angle = (petal / 5) * Math.PI * 2
+        ctx.beginPath()
+        ctx.moveTo(center + Math.cos(angle) * 12, center + Math.sin(angle) * 12)
+        ctx.quadraticCurveTo(
+          center + Math.cos(angle + 0.3) * 30,
+          center + Math.sin(angle + 0.3) * 30,
+          center + Math.cos(angle) * 44,
+          center + Math.sin(angle) * 44,
+        )
+        ctx.stroke()
+      }
+      for (let seed = 0; seed < 3; seed += 1) {
+        const angle = (seed / 3) * Math.PI * 2 + 0.5
+        ctx.save()
+        ctx.translate(center + Math.cos(angle) * 20, center + Math.sin(angle) * 20)
+        ctx.rotate(angle + Math.PI / 2)
+        ctx.fillStyle = '#5b3a1e'
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 3.6, 6.2, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      break
+    }
+    case 'pineapple': {
+      const flesh = ctx.createRadialGradient(center, center, 8, center, center, 126)
+      flesh.addColorStop(0, '#fef3c7')
+      flesh.addColorStop(0.8, '#fde68a')
+      flesh.addColorStop(1, '#fbbf24')
+      ctx.fillStyle = flesh
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.strokeStyle = '#ca8a04'
+      ctx.lineWidth = 6
+      ctx.beginPath()
+      ctx.arc(center, center, 122, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(202, 138, 4, 0.35)'
+      ctx.lineWidth = 1.4
+      for (let fiber = 0; fiber < 90; fiber += 1) {
+        const angle = random() * Math.PI * 2
+        ctx.beginPath()
+        ctx.moveTo(center + Math.cos(angle) * 24, center + Math.sin(angle) * 24)
+        ctx.lineTo(center + Math.cos(angle) * (90 + random() * 30), center + Math.sin(angle) * (90 + random() * 30))
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#fef3c7'
+      ctx.beginPath()
+      ctx.arc(center, center, 22, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+    case 'banana': {
+      const flesh = ctx.createRadialGradient(center, center, 6, center, center, 126)
+      flesh.addColorStop(0, '#fffbe6')
+      flesh.addColorStop(0.8, '#fef9c3')
+      flesh.addColorStop(1, '#fde047')
+      ctx.fillStyle = flesh
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.fillStyle = 'rgba(253, 230, 138, 0.9)'
+      ctx.beginPath()
+      ctx.ellipse(center, center, 9, 14, 0.4, 0, Math.PI * 2)
+      ctx.fill()
+      for (let seed = 0; seed < 5; seed += 1) {
+        ctx.fillStyle = 'rgba(120, 72, 12, 0.6)'
+        ctx.beginPath()
+        ctx.arc(center + (random() - 0.5) * 12, center + (random() - 0.5) * 16, 0.9, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      break
+    }
+    case 'starfruit': {
+      const flesh = ctx.createRadialGradient(center, center, 6, center, center, 126)
+      flesh.addColorStop(0, '#fffbeb')
+      flesh.addColorStop(0.75, '#fef08a')
+      flesh.addColorStop(1, '#facc15')
+      ctx.fillStyle = flesh
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.strokeStyle = 'rgba(234, 179, 8, 0.5)'
+      ctx.lineWidth = 1.6
+      for (let line = 0; line < 30; line += 1) {
+        const angle = random() * Math.PI * 2
+        ctx.beginPath()
+        ctx.moveTo(center + Math.cos(angle) * 30, center + Math.sin(angle) * 30)
+        ctx.lineTo(center + Math.cos(angle) * 118, center + Math.sin(angle) * 118)
+        ctx.stroke()
+      }
+      ctx.beginPath()
+      for (let point = 0; point < 10; point += 1) {
+        const angle = (point / 10) * Math.PI * 2 - Math.PI / 2
+        const radius = point % 2 === 0 ? 26 : 11
+        const x = center + Math.cos(angle) * radius
+        const y = center + Math.sin(angle) * radius
+        if (point === 0) {
+          ctx.moveTo(x, y)
+        } else {
+          ctx.lineTo(x, y)
+        }
+      }
+      ctx.closePath()
+      ctx.fillStyle = '#fde68a'
+      ctx.fill()
+      ctx.strokeStyle = '#ca8a04'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      break
+    }
+  }
 
-  drawFruitPattern(ctx, type, palette, random)
-
-  // Soft specular sheen so the textures read as glossy produce.
-  const sheen = ctx.createRadialGradient(88, 72, 4, 88, 72, 90)
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.35)')
-  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)')
-  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)')
-  ctx.fillStyle = sheen
-  ctx.fillRect(0, 0, 256, 256)
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  texture.anisotropy = 4
+  ctx.restore()
+  const texture = makeTexture(canvas, THREE.SRGBColorSpace)
+  fleshTextureCache.set(type, texture)
   return texture
 }
+
+// ---- environment textures ------------------------------------------------------
 
 export function createWoodWallTexture(): THREE.Texture {
   const texture = new THREE.TextureLoader().load(backgroundUrl)

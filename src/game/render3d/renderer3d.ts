@@ -9,6 +9,7 @@ import { createEnvironment } from './environment'
 import { createFeedback } from './feedback'
 import {
   createBombModel,
+  createCutFaceGeometry,
   createFleshMaterial,
   createFruitModel,
   createPowerUpModel,
@@ -181,7 +182,6 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
     }
   }
 
-  const cutFaceGeometry = new THREE.CircleGeometry(0.34, 24)
   const views = new Map<string, EntityView>()
 
   const createEntityView = (entity: GameEntity): EntityView | null => {
@@ -235,7 +235,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
       faceMaterial.clipShadows = true
       materials.push(faceMaterial)
 
-      const face = new THREE.Mesh(cutFaceGeometry, faceMaterial)
+      const face = new THREE.Mesh(createCutFaceGeometry(entity.fruitType), faceMaterial)
       face.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2
       face.position.x = isLeft ? -0.002 : 0.002
       group.add(face)
@@ -422,7 +422,6 @@ export function createRenderer3D(canvas: HTMLCanvasElement): Renderer3D {
     debugProbeMaterial.dispose()
     flashMaterial.dispose()
     flash.geometry.dispose()
-    cutFaceGeometry.dispose()
     renderer.dispose()
   }
 
